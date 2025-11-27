@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Raíces por Métodos Numéricos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Se han eliminado las dependencias de KaTeX/LaTeX para evitar errores de renderizado. -->
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb;
+        }
+        .card {
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.1);
+            border-radius: 0.75rem;
+        }
+        .input-group label {
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+        .procedure-toggle {
+            cursor: pointer;
+            user-select: none;
+            transition: color 0.15s ease-in-out;
+        }
+        .procedure-toggle:hover {
+            color: #1d4ed8;
+        }
+        .procedure-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-in-out;
+            padding-top: 0;
+            border-top: none;
+        }
+        .procedure-content.open {
+            max-height: 500px; /* Suficiente altura para el contenido */
+            padding-top: 1rem;
+            border-top: 1px solid #e5e7eb;
+        }
+        .formula {
+            display: block;
+            margin: 0.75rem 0;
+            padding: 0.5rem;
+            background-color: #eef2ff; /* Tailwind indigo-100 */
+            font-family: monospace;
+            border-radius: 0.5rem;
+            overflow-x: auto;
+            text-align: center;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <h1 class="text-3xl font-bold text-gray-800 mb-2">Calculadora de Raíces Numéricas</h1>
+        <p class="text-gray-600 mb-8">Seleccione un problema y los parámetros iniciales para calcular la raíz usando los tres métodos.</p>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- Columna de Configuración y Problema -->
+            <div class="lg:col-span-1 bg-white p-6 card h-fit">
+                <h2 class="text-xl font-semibold text-gray-700 mb-4">Configuración y Ecuación</h2>
+                
+                <!-- Selector de Problema -->
+                <div class="mb-4">
+                    <label for="problemSelect" class="block text-gray-700 mb-2">Seleccionar Problema:</label>
+                    <select id="problemSelect" onchange="updateProblemDetails()" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150 ease-in-out bg-white">
+                        <option value="1">Problema 1: x³ - e⁰·⁸ˣ - 20 = 0</option>
+                        <option value="2">Problema 2: 3 sen(0.5x) - 0.5x + 2 = 0</option>
+                        <option value="3">Problema 3: x³ - x²e⁻⁰·⁵ˣ - 3x + 1 = 0</option>
+                        <option value="4">Problema 4: cos²(x) - 0.5xe⁰·³ˣ + 5 = 0</option>
+                    </select>
+                </div>
+                
+                <!-- Detalles de la Función -->
+                <div id="functionDetails" class="bg-gray-100 p-3 rounded-lg text-sm text-gray-700 mb-6">
+                    <!-- Los detalles de la función se actualizarán aquí -->
+                </div>
+
+                <!-- Parámetros Comunes -->
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                    <div class="input-group">
+                        <label for="tolerance" class="block text-gray-700 mb-1">Tolerancia (ε):</label>
+                        <input type="number" id="tolerance" value="0.00001" step="0.00001" class="w-full p-2 border border-gray-300 rounded-lg">
+                    </div>
+                    <div class="input-group">
+                        <label for="maxIter" class="block text-gray-700 mb-1">Máx. Iteraciones:</label>
+                        <input type="number" id="maxIter" value="100" step="1" class="w-full p-2 border border-gray-300 rounded-lg">
+                    </div>
+                </div>
+
+                <h3 class="text-lg font-semibold text-gray-700 mb-3">Parámetros Iniciales</h3>
+                <div class="flex flex-col space-y-4" id="initialParams">
+                    <!-- Parámetros de los métodos se insertan aquí -->
+                </div>
+
+                <button onclick="calculateRoots()" class="w-full mt-6 py-3 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition duration-150 ease-in-out transform hover:scale-[1.01] shadow-lg shadow-blue-500/50">
+                    CALCULAR RAÍCES
+                </button>
+            </div>
+
+            <!-- Columna de Resultados (3 Métodos) -->
+            <div class="lg:col-span-2 space-y-6">
+
+                <h2 class="text-2xl font-bold text-gray-800 mb-4 lg:hidden">Resultados</h2>
+                
+                <!-- Bisección Result -->
+                <div id="resultBiseccion" class="bg-white p-5 card border-l-4 border-yellow-500">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-3 flex items-center">
+                        <svg class="w-5 h-5 mr-2 text-yellow-600" fill="currentColor" viewBox="0 0 20 20"><path d="M10 2a8 8 0 100 16A8 8 0 0010 2zm1 13a1 1 0 11-2 0 1 1 0 012 0zm0-8a1 1 0 01-2 0V7a1 1 0 112 0v5z"></path></svg>
+                        Método de la Bisección
+                    </h3>
+                    <p id="rootBiseccion" class="text-3xl font-bold text-gray-900">--</p>
+                    <p id="iterBiseccion" class="text-sm text-gray-600">Iteraciones: --</p>
+                    <div id="errorBiseccion" class="mt-2 text-sm text-red-600 font-medium hidden"></div>
+
+                    <!-- Procedimiento -->
+                    <div class="mt-4">
+                        <div class="procedure-toggle text-blue-600 font-semibold text-sm" onclick="toggleProcedure('procedureBiseccion')">
+                            ▶ Ver Procedimiento
+                        </div>
+                        <div id="procedureBiseccion" class="procedure-content text-sm text-gray-700">
+                            <p class="mt-2 font-bold">Procedimiento de la Bisección:</p>
+                            <ol class="list-decimal list-inside ml-2 space-y-1">
+                                <li>Se toma un intervalo inicial $[a, b]$ tal que $f(a) \cdot f(b) < 0$.</li>
+                                <li>Se calcula el punto medio $c$:
+                                    <span class="formula">c = (a + b) / 2</span>
+                                </li>
+                                <li>Se evalúa $f(c)$. Si $|f(c)|$ es menor que la tolerancia o el ancho del intervalo es menor que la tolerancia, $c$ es la raíz.</li>
+                                <li>Si $f(a) \cdot f(c) < 0$, la raíz está en $[a, c]$, entonces $b = c$.</li>
+                                <li>Si $f(c) \cdot f(b) < 0$, la raíz está en $[c, b]$, entonces $a = c$.</li>
+                                <li>Repetir hasta alcanzar la tolerancia o el número máximo de iteraciones.</li>
+                            </ol>
+                            <p class="mt-2 italic">Método robusto pero lento, garantiza convergencia si existe la raíz en el intervalo.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Newton-Raphson Result -->
+                <div id="resultNewton" class="bg-white p-5 card border-l-4 border-green-500">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-3 flex items-center">
+                        <svg class="w-5 h-5 mr-2 text-green-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-11a1 1 0 10-2 0v4a1 1 0 00.293.707l3 3a1 1 0 001.414-1.414L11 11.586V7z" clip-rule="evenodd"></path></svg>
+                        Método de Newton-Raphson
+                    </h3>
+                    <p id="rootNewton" class="text-3xl font-bold text-gray-900">--</p>
+                    <p id="iterNewton" class="text-sm text-gray-600">Iteraciones: --</p>
+                    <div id="errorNewton" class="mt-2 text-sm text-red-600 font-medium hidden"></div>
+
+                    <!-- Procedimiento -->
+                    <div class="mt-4">
+                        <div class="procedure-toggle text-blue-600 font-semibold text-sm" onclick="toggleProcedure('procedureNewton')">
+                            ▶ Ver Procedimiento
+                        </div>
+                        <div id="procedureNewton" class="procedure-content text-sm text-gray-700">
+                            <p class="mt-2 font-bold">Procedimiento de Newton-Raphson:</p>
+                            <ol class="list-decimal list-inside ml-2 space-y-1">
+                                <li>Se selecciona un punto inicial $x_i$.</li>
+                                <li>Se calcula la siguiente aproximación $x_{i+1}$ usando la fórmula:
+                                    <span class="formula">xᵢ₊₁ = xᵢ - f(xᵢ) / f'(xᵢ)</span>
+                                </li>
+                                <li>Si $|x_{i+1} - x_i|$ es menor que la tolerancia, $x_{i+1}$ es la raíz.</li>
+                                <li>Si la derivada $f'(x_i)$ es cercana a cero, el método falla.</li>
+                                <li>Repetir hasta alcanzar la tolerancia o el número máximo de iteraciones.</li>
+                            </ol>
+                            <p class="mt-2 italic">Método rápido (convergencia cuadrática) si el punto inicial es cercano a la raíz, pero requiere la derivada y puede diverger.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Secante Result -->
+                <div id="resultSecante" class="bg-white p-5 card border-l-4 border-purple-500">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-3 flex items-center">
+                        <svg class="w-5 h-5 mr-2 text-purple-600" fill="currentColor" viewBox="0 0 20 20"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zm-1.5 6a.5.5 0 00-1 0v4a.5.5 0 001 0v-4zm-3 0a.5.5 0 00-1 0v4a.5.5 0 001 0v-4zm-3 0a.5.5 0 00-1 0v4a.5.5 0 001 0v-4zM10 2a8 8 0 100 16 8 8 0 000-16z"></path></svg>
+                        Método de la Secante
+                    </h3>
+                    <p id="rootSecante" class="text-3xl font-bold text-gray-900">--</p>
+                    <p id="iterSecante" class="text-sm text-gray-600">Iteraciones: --</p>
+                    <div id="errorSecante" class="mt-2 text-sm text-red-600 font-medium hidden"></div>
+
+                    <!-- Procedimiento -->
+                    <div class="mt-4">
+                        <div class="procedure-toggle text-blue-600 font-semibold text-sm" onclick="toggleProcedure('procedureSecante')">
+                            ▶ Ver Procedimiento
+                        </div>
+                        <div id="procedureSecante" class="procedure-content text-sm text-gray-700">
+                            <p class="mt-2 font-bold">Procedimiento de la Secante:</p>
+                            <ol class="list-decimal list-inside ml-2 space-y-1">
+                                <li>Se seleccionan dos puntos iniciales $x_{i-1}$ y $x_i$.</li>
+                                <li>Se calcula la siguiente aproximación $x_{i+1}$ usando la fórmula:
+                                    <span class="formula">xᵢ₊₁ = xᵢ - f(xᵢ) * (xᵢ - xᵢ₋₁) / (f(xᵢ) - f(xᵢ₋₁))</span>
+                                </li>
+                                <li>Si $|x_{i+1} - x_i|$ es menor que la tolerancia, $x_{i+1}$ es la raíz.</li>
+                                <li>Para la siguiente iteración, $x_{i-1}$ se convierte en $x_i$, y $x_i$ se convierte en $x_{i+1}$.</li>
+                                <li>Repetir hasta alcanzar la tolerancia o el número máximo de iteraciones.</li>
+                            </ol>
+                            <p class="mt-2 italic">Método rápido que no requiere la derivada, utilizando una aproximación lineal.</p>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+        
+        <div class="mt-8 p-4 bg-gray-200 text-sm text-gray-700 rounded-lg">
+            <h4 class="font-semibold mb-2">Nota sobre Raíces Múltiples (P1 y P3):</h4>
+            <p>Para el Problema 1 y 3, que tienen múltiples raíces, la herramienta calcula la raíz basada en los parámetros iniciales que ingreses. Utiliza diferentes puntos de partida para encontrar las diferentes raíces.</p>
+        </div>
+    </div>
+
+    <script>
+        // Función para alternar la visibilidad del procedimiento
+        function toggleProcedure(id) {
+            const content = document.getElementById(id);
+            const toggle = content.previousElementSibling;
+            
+            if (content.classList.contains('open')) {
+                content.classList.remove('open');
+                toggle.innerHTML = '▶ Ver Procedimiento';
+            } else {
+                content.classList.add('open');
+                toggle.innerHTML = '▼ Ocultar Procedimiento';
+            }
+        }
+
+        // --- FUNCIONES MATEMÁTICAS ---
+        const functions = {
+            1: {
+                f: (x) => x**3 - Math.exp(0.8 * x) - 20,
+                df: (x) => 3 * x**2 - 0.8 * Math.exp(0.8 * x),
+                eq: "f(x) = x³ - e⁰·⁸ˣ - 20",
+                initial: {
+                    biseccion_a: "3.0", biseccion_b: "4.0",
+                    newton_x0: "3.2",
+                    secante_xprev: "3.0", secante_xcurr: "4.0"
+                }
+            },
+            2: {
+                f: (x) => 3 * Math.sin(0.5 * x) - 0.5 * x + 2,
+                df: (x) => 1.5 * Math.cos(0.5 * x) - 0.5,
+                eq: "f(x) = 3 sen(0.5x) - 0.5x + 2",
+                initial: {
+                    biseccion_a: "5.0", biseccion_b: "6.0",
+                    newton_x0: "5.7",
+                    secante_xprev: "5.0", secante_xcurr: "6.0"
+                }
+            },
+            3: {
+                f: (x) => x**3 - (x**2 * Math.exp(-0.5 * x)) - 3 * x + 1,
+                df: (x) => 3 * x**2 - 2 * x * Math.exp(-0.5 * x) + 0.5 * x**2 * Math.exp(-0.5 * x) - 3,
+                eq: "f(x) = x³ - x²e⁻⁰·⁵ˣ - 3x + 1",
+                initial: {
+                    biseccion_a: "-0.5", biseccion_b: "0.0", // Para la raíz ~-0.29
+                    newton_x0: "-0.5", // Para la raíz ~-0.29
+                    secante_xprev: "-0.5", secante_xcurr: "0.0" // Para la raíz ~-0.29
+                }
+            },
+            4: {
+                f: (x) => Math.cos(x)**2 - 0.5 * x * Math.exp(0.3 * x) + 5,
+                df: (x) => -Math.sin(2 * x) - 0.5 * Math.exp(0.3 * x) - 0.15 * x * Math.exp(0.3 * x),
+                eq: "f(x) = cos²(x) - 0.5xe⁰·³ˣ + 5",
+                initial: {
+                    biseccion_a: "3.0", biseccion_b: "4.0",
+                    newton_x0: "4.0",
+                    secante_xprev: "3.0", secante_xcurr: "4.0"
+                }
+            }
+        };
+
+        // --- FUNCIÓN DE INICIALIZACIÓN DE LA UI ---
+        function updateProblemDetails() {
+            const problemId = document.getElementById('problemSelect').value;
+            const details = functions[problemId];
+
+            // 1. Actualizar fórmula
+            document.getElementById('functionDetails').innerHTML = `
+                <p class="font-bold">Ecuación:</p>
+                <p>${details.eq} = 0</p>
+            `;
+
+            // 2. Actualizar parámetros iniciales (placeholders)
+            const paramsDiv = document.getElementById('initialParams');
+            paramsDiv.innerHTML = `
+                <!-- Bisección -->
+                <h4 class="text-md font-semibold text-yellow-600">Bisección (Intervalo)</h4>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="input-group">
+                        <label for="biseccion_a" class="block text-gray-700 mb-1">Punto A (a):</label>
+                        <input type="number" id="biseccion_a" value="${details.initial.biseccion_a}" step="any" class="w-full p-2 border border-gray-300 rounded-lg">
+                    </div>
+                    <div class="input-group">
+                        <label for="biseccion_b" class="block text-gray-700 mb-1">Punto B (b):</label>
+                        <input type="number" id="biseccion_b" value="${details.initial.biseccion_b}" step="any" class="w-full p-2 border border-gray-300 rounded-lg">
+                    </div>
+                </div>
+
+                <!-- Newton -->
+                <h4 class="text-md font-semibold text-green-600 pt-2 border-t border-gray-200">Newton-Raphson (1 Punto)</h4>
+                <div class="input-group">
+                    <label for="newton_x0" class="block text-gray-700 mb-1">Punto Inicial (x₀):</label>
+                    <input type="number" id="newton_x0" value="${details.initial.newton_x0}" step="any" class="w-full p-2 border border-gray-300 rounded-lg">
+                </div>
+
+                <!-- Secante -->
+                <h4 class="text-md font-semibold text-purple-600 pt-2 border-t border-gray-200">Secante (2 Puntos)</h4>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="input-group">
+                        <label for="secante_xprev" class="block text-gray-700 mb-1">Punto Anterior (xᵢ₋₁):</label>
+                        <input type="number" id="secante_xprev" value="${details.initial.secante_xprev}" step="any" class="w-full p-2 border border-gray-300 rounded-lg">
+                    </div>
+                    <div class="input-group">
+                        <label for="secante_xcurr" class="block text-gray-700 mb-1">Punto Actual (xᵢ):</label>
+                        <input type="number" id="secante_xcurr" value="${details.initial.secante_xcurr}" step="any" class="w-full p-2 border border-gray-300 rounded-lg">
+                    </div>
+                </div>
+            `;
+        }
+
+        // Ejecutar al cargar la página para inicializar
+        window.onload = updateProblemDetails;
+
+        // --- FUNCIONES DE LOS MÉTODOS NUMÉRICOS (con contador de iteraciones) ---
+        
+        function runBiseccion(f, a, b, tol, max_iter) {
+            let iter = 0;
+            if (f(a) * f(b) >= 0) return { root: "Error: f(a) y f(b) deben tener signos opuestos.", iter: iter, error: true };
+            
+            try {
+                for (iter = 1; iter <= max_iter; iter++) {
+                    let c = (a + b) / 2;
+                    if (f(c) === 0 || (b - a) / 2 < tol) return { root: c, iter: iter, error: false };
+                    
+                    if (f(c) * f(a) < 0) b = c;
+                    else a = c;
+                }
+                return { root: (a + b) / 2, iter: iter, error: false }; // Convergencia no alcanzada, devuelve mejor aproximación
+            } catch (e) {
+                return { root: "Error de cálculo (Overflow/NaN).", iter: iter, error: true };
+            }
+        }
+
+        function runNewtonRaphson(f, df, x0, tol, max_iter) {
+            let x = x0;
+            let iter = 0;
+            try {
+                for (iter = 1; iter <= max_iter; iter++) {
+                    const fx = f(x);
+                    const dfx = df(x);
+                    
+                    if (Math.abs(dfx) < 1e-12) return { root: "Error: Derivada cercana a cero.", iter: iter, error: true };
+                        
+                    const x_new = x - fx / dfx;
+                    
+                    if (Math.abs(x_new - x) < tol) return { root: x_new, iter: iter, error: false };
+                    
+                    x = x_new;
+                }
+                return { root: x, iter: iter, error: false }; // Convergencia no alcanzada
+            } catch (e) {
+                return { root: "Error de cálculo (Overflow/NaN).", iter: iter, error: true };
+            }
+        }
+
+        function runSecante(f, x_prev, x_curr, tol, max_iter) {
+            let iter = 0;
+            try {
+                for (iter = 1; iter <= max_iter; iter++) {
+                    const fx_prev = f(x_prev);
+                    const fx_curr = f(x_curr);
+                    
+                    if (Math.abs(fx_curr - fx_prev) < 1e-12) return { root: "Error: Denominador cercano a cero.", iter: iter, error: true };
+                        
+                    const x_next = x_curr - fx_curr * (x_curr - x_prev) / (fx_curr - fx_prev);
+                    
+                    if (Math.abs(x_next - x_curr) < tol) return { root: x_next, iter: iter, error: false };
+                        
+                    x_prev = x_curr;
+                    x_curr = x_next;
+                }
+                return { root: x_curr, iter: iter, error: false }; // Convergencia no alcanzada
+            } catch (e) {
+                return { root: "Error de cálculo (Overflow/NaN).", iter: iter, error: true };
+            }
+        }
+
+        // --- FUNCIÓN PRINCIPAL DE CÁLCULO ---
+
+        function calculateRoots() {
+            // 1. Obtener parámetros comunes
+            const problemId = document.getElementById('problemSelect').value;
+            const tol = parseFloat(document.getElementById('tolerance').value);
+            const maxIter = parseInt(document.getElementById('maxIter').value);
+
+            if (isNaN(tol) || isNaN(maxIter) || tol <= 0 || maxIter <= 0) {
+                // Usamos un modal o un mensaje personalizado en lugar de alert()
+                showCustomMessage("Por favor, ingrese valores válidos para Tolerancia y Máx. Iteraciones.");
+                return;
+            }
+
+            const funcSet = functions[problemId];
+            const f = funcSet.f;
+            const df = funcSet.df;
+            const precision = Math.max(5, String(tol).split('.')[1]?.length || 0);
+
+            // 2. Obtener parámetros específicos de los métodos
+            const a = parseFloat(document.getElementById('biseccion_a').value);
+            const b = parseFloat(document.getElementById('biseccion_b').value);
+            const x0 = parseFloat(document.getElementById('newton_x0').value);
+            const x_prev = parseFloat(document.getElementById('secante_xprev').value);
+            const x_curr = parseFloat(document.getElementById('secante_xcurr').value);
+
+            if (isNaN(a) || isNaN(b) || isNaN(x0) || isNaN(x_prev) || isNaN(x_curr)) {
+                 showCustomMessage("Por favor, ingrese valores numéricos válidos en todos los campos iniciales.");
+                 return;
+            }
+
+            // 3. Ejecutar los métodos
+            const resultBiseccion = runBiseccion(f, a, b, tol, maxIter);
+            const resultNewton = runNewtonRaphson(f, df, x0, tol, maxIter);
+            const resultSecante = runSecante(f, x_prev, x_curr, tol, maxIter);
+
+            // 4. Mostrar resultados
+            displayResult(resultBiseccion, 'Biseccion', precision);
+            displayResult(resultNewton, 'Newton', precision);
+            displayResult(resultSecante, 'Secante', precision);
+        }
+
+        // --- FUNCIÓN DE DISPLAY DE RESULTADOS ---
+
+        function displayResult(result, method, precision) {
+            const rootElement = document.getElementById(`root${method}`);
+            const iterElement = document.getElementById(`iter${method}`);
+            const errorElement = document.getElementById(`error${method}`);
+            const resultCard = document.getElementById(`result${method}`);
+
+            errorElement.classList.add('hidden');
+            resultCard.classList.remove('border-red-500');
+
+            // Resetear el estado del toogle de procedimiento
+            const procedureContent = document.getElementById(`procedure${method}`);
+            const procedureToggle = procedureContent.previousElementSibling;
+            procedureContent.classList.remove('open');
+            procedureToggle.innerHTML = '▶ Ver Procedimiento';
+
+
+            if (result.error) {
+                // Mostrar error
+                rootElement.textContent = "FALLÓ";
+                iterElement.textContent = `Iteraciones: ${result.iter}`;
+                errorElement.textContent = result.root;
+                errorElement.classList.remove('hidden');
+                resultCard.classList.add('border-red-500');
+            } else {
+                // Mostrar éxito
+                const rootValue = parseFloat(result.root);
+                // Si la raíz es muy grande o muy pequeña, usar notación científica
+                if (Math.abs(rootValue) < 0.00001 || Math.abs(rootValue) > 100000) {
+                    rootElement.textContent = rootValue.toExponential(precision);
+                } else {
+                    rootElement.textContent = rootValue.toFixed(precision);
+                }
+                
+                iterElement.textContent = `Iteraciones: ${result.iter}`;
+                
+                // Si se alcanzó el máximo de iteraciones sin cumplir la tolerancia, advertir
+                if (result.iter === parseInt(document.getElementById('maxIter').value) && Math.abs(result.root - rootValue) > parseFloat(document.getElementById('tolerance').value)) {
+                    iterElement.textContent += " (Máx. iteraciones alcanzado)";
+                    iterElement.classList.add('text-orange-600');
+                } else {
+                    iterElement.classList.remove('text-orange-600');
+                }
+            }
+        }
+        
+        // Función de mensaje personalizado (reemplazo de alert())
+        function showCustomMessage(message) {
+            // Implementación simple de un modal de mensaje
+            let modal = document.getElementById('customModal');
+            if (!modal) {
+                modal = document.createElement('div');
+                modal.id = 'customModal';
+                modal.className = 'fixed inset-0 bg-gray-600 bg-opacity-75 flex items-center justify-center z-50 transition-opacity duration-300 hidden';
+                modal.innerHTML = `
+                    <div class="bg-white p-6 rounded-lg shadow-xl w-80 transform transition-transform duration-300">
+                        <h3 class="text-xl font-bold text-red-600 mb-4">¡Error de Entrada!</h3>
+                        <p id="modalMessage" class="text-gray-700 mb-6"></p>
+                        <button onclick="document.getElementById('customModal').classList.add('hidden')" class="w-full py-2 bg-red-500 text-white font-semibold rounded-lg hover:bg-red-600 transition duration-150">
+                            Aceptar
+                        </button>
+                    </div>
+                `;
+                document.body.appendChild(modal);
+            }
+            document.getElementById('modalMessage').textContent = message;
+            modal.classList.remove('hidden');
+        }
+
+    </script>
+</body>
+</html>
